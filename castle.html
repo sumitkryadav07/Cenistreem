@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Castle Stream - Premium Movies</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://vjs.zencdn.net/8.5.2/video.min.js"></script>
+    <link href="https://vjs.zencdn.net/8.5.2/video-js.css" rel="stylesheet">
+    <link rel="manifest" href="data:application/manifest+json,{
+        'name':'Castle Stream',
+        'short_name':'Castle',
+        'start_url':'.',
+        'display':'standalone',
+        'background_color':'#000',
+        'theme_color':'#ff0000',
+        'icons':[{'src':'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cmVjdCB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEwMCIgZmlsbD0iI2ZmMDAwMCIvPjx0ZXh0IHg9IjUwIiB5PSI1NSIgZm9udC1mYW1pbHk9IkFyaWFsIiBmb250LXNpemU9IjIwIiBmaWxsPSJ3aGl0ZSIgdGV4dC1hbmNob3I9Im1pZGRsZSI+QrDqsOqwf+Dkc+kuTw8PC9zdmc+','sizes':'100x100','type':'image/svg+xml'}]
+    }">
+    <style>
+        body { background: linear-gradient(135deg, #000 0%, #1a1a1a 100%); }
+        .swiper { scroll-snap-type: x mandatory; }
+        .swiper-slide { scroll-snap-align: start; }
+    </style>
+</head>
+<body class="text-white min-h-screen">
+    <!-- Header -->
+    <header class="bg-gradient-to-r from-red-600 to-black p-4 sticky top-0 z-50 shadow-2xl">
+        <div class="flex items-center">
+            <h1 class="text-2xl font-bold mr-auto">🏰 Castle Stream</h1>
+            <div class="flex space-x-2">
+                <input id="searchInput" placeholder="🔍 Search movies..." class="p-2 bg-black/50 rounded-full w-48">
+                <button onclick="toggleMenu()" class="p-2">☰</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Navigation Drawer -->
+    <div id="navMenu" class="fixed left-0 top-0 h-full w-64 bg-gray-900 p-4 transform -translate-x-full transition-transform z-40">
+        <h3 class="text-xl mb-4">Categories</h3>
+        <div id="categories"></div>
+        <button onclick="toggleMenu()" class="mt-4 p-2 bg-red-600 rounded w-full">Close</button>
+    </div>
+
+    <!-- Main Content -->
+    <main class="p-4">
+        <!-- Trending Slider -->
+        <div class="mb-8">
+            <h2 class="text-xl font-bold mb-4">🔥 Trending Now</h2>
+            <div class="swiper flex overflow-x-auto gap-4 pb-4" id="trending">
+                <!-- Movies load here -->
+            </div>
+        </div>
+
+        <!-- Categories Grid -->
+        <div class="grid grid-cols-2 md:grid-cols-3 gap-4 mb-8" id="categoryGrid">
+            <!-- Category tiles -->
+        </div>
+
+        <!-- Movies Grid -->
+        <div id="moviesGrid" class="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <!-- Movies load here -->
+        </div>
+    </main>
+
+    <!-- Movie Detail Modal -->
+    <div id="movieModal" class="fixed inset-0 bg-black/90 hidden z-50 p-4">
+        <div class="max-w-md mx-auto mt-20 bg-gray-900 rounded-lg">
+            <img id="modalPoster" class="w-full h-64 object-cover rounded-t-lg">
+            <div class="p-6">
+                <h3 id="modalTitle" class="text-2xl font-bold mb-2"></h3>
+                <p id="modalDetails" class="text-gray-400 mb-4"></p>
+                <div class="flex space-x-2">
+                    <button id="playBtn" class="flex-1 bg-red-600 p-3 rounded font-bold text-lg">▶️ PLAY</button>
+                    <button onclick="closeModal()" class="p-3 bg-gray-700 rounded">✕</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Player Modal -->
+    <div id="playerModal" class="fixed inset-0 bg-black hidden z-50 flex flex-col">
+        <div class="flex-1">
+            <video id="videoPlayer" class="w-full h-full" controls preload="auto" data-setup="{}">
+                <source src="" type="application/x-mpegURL">
+            </video>
+        </div>
+        <div class="p-4 bg-black">
+            <button onclick="closePlayer()" class="text-2xl">❌</button>
+        </div>
+    </div>
+
+    <script>
+        // Global State
+        let movies = [];
+        let favorites = JSON.parse(localStorage.getItem('favorites')) || [];
+        const API_BASE = 'https://three.1cinevood.vision/api';
+        
+        // Sample data + API calls
+        const demoMovies = [
+            {id: 'ba242d7d7c8726209edb2cbcfe52c98ed0f3dd5b', title: 'Sample Movie 1', poster: 'https://via.placeholder.com/300x400/ff0000/ffffff?text=MOVIE', stream: 'https://demo.com/stream.m3u8', year: 2024, genre: 'Action'},
+            {id: 'abc123def456', title: 'Trending Hit', poster: 'https://via.placeholder.com/300x400/ff6b6b/ffffff?text=HIT', stream: 'https://demo.com/stream.m3u8', year: 2024, genre: 'Thriller'}
+        ];
+
+        // Initialize App
+        async function initApp() {
+            await loadTrending();
+            await loadCategories();
+            renderMovies(demoMovies); // Replace with real API
+            setupEventListeners();
+            registerPWA();
+        }
+
+        // Load Trending Movies
+        async function loadTrending() {
+            try {
+                // Real API call
+                const res = await fetch(`${API_BASE}/movies/ba242d7d7c8726209edb2cbcfe52c98ed0f3dd5b`);
+                const movie = await res.json();
+                document.getElementById('trending').innerHTML = trendingHTML([movie]);
+            } catch(e) {
+                // Fallback
+                document.getElementById('trending').innerHTML = trendingHTML(demoMovies.slice(0,5));
+            }
+        }
+
+        // Load Categories
+        async function loadCategories() {
+            const categories = ['Action', 'Comedy', 'Drama', 'Horror', 'Bollywood', 'Hollywood', 'Trending', 'New Releases'];
+            const html = categories.map(cat => `
+                <div onclick="filterByCategory('${cat}')" class="p-4 bg-gray-800 rounded-lg cursor-pointer hover:bg-red-600 transition">
+                    <div class="text-2xl mb-2">${getEmoji(cat)}</div>
+                    <div class="font-bold">${cat}</div>
+                </div>
+            `).join('');
+            document.getElementById('categories').innerHTML = html;
+            document.getElementById('categoryGrid').innerHTML = html;
+        }
+
+        // Render Movies
+        function renderMovies(moviesList) {
+            const html = moviesList.map(movie => movieCardHTML(movie)).join('');
+            document.getElementById('moviesGrid').innerHTML = html;
+        }
+
+        // Movie Card Template
+        function movieCardHTML(movie) {
+            const isFav = favorites.includes(movie.id);
+            return `
+                <div class="bg-gray-900 rounded-lg overflow-hidden cursor-pointer hover:scale-105 transition group" onclick="showMovieDetail('${movie.id}')">
+                    <div class="relative">
+                        <img src="${movie.poster}" class="w-full h-48 object-cover">
+                        <button onclick="toggleFavorite('${movie.id}', event)" class="absolute top-2 right-2 p-2 bg-black/70 rounded-full ${isFav ? 'text-yellow-400' : 'text-white'}">
+                            ${isFav ? '❤️' : '🤍'}
+                        </button>
+                    </div>
+                    <div class="p-3">
+                        <h4 class="font-bold truncate">${movie.title}</h4>
+                        <p class="text-sm text-gray-400">${movie.year} • ${movie.genre}</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Event Listeners
+        function setupEventListeners() {
+            document.getElementById('searchInput').addEventListener('input', debounce(searchMovies, 300));
+        }
+
+        // Search Movies
+        async function searchMovies(e) {
+            const query = e.target.value;
+            if(query.length < 2) return renderMovies(movies);
+            
+            // Real search API
+            try {
+                const res = await fetch(`${API_BASE}/search?q=${encodeURIComponent(query)}`);
+                const results = await res.json();
+                renderMovies(results);
+            } catch {
+                // Mock results
+                const filtered = movies.filter(m => m.title.toLowerCase().includes(query.toLowerCase()));
+                renderMovies(filtered);
+            }
+        }
+
+        // Movie Detail Modal
+        function showMovieDetail(movieId) {
+            const movie = movies.find(m => m.id === movieId) || demoMovies[0];
+            document.getElementById('modalPoster').src = movie.poster;
+            document.getElementById('modalTitle').textContent = movie.title;
+            document.getElementById('modalDetails').textContent = `${movie.year} • ${movie.genre}`;
+            document.getElementById('playBtn').onclick = () => playMovie(movie.stream);
+            document.getElementById('movieModal').classList.remove('hidden');
+        }
+
+        // Play Movie
+        function playMovie(streamUrl) {
+            const player = videojs('videoPlayer', {
+                fluid: true,
+                responsive: true,
+                playbackRates: [0.5, 1, 1.25, 1.5, 2]
+            });
+            player.src({src: streamUrl, type: 'application/x-mpegURL'});
+            closeModal();
+            document.getElementById('playerModal').classList.remove('hidden');
+        }
+
+        // Utils
+        function toggleMenu() {
+            const menu = document.getElementById('navMenu');
+            menu.classList.toggle('-translate-x-full');
+        }
+
+        function closeModal() {
+            document.getElementById('movieModal').classList.add('hidden');
+        }
+
+        function closePlayer() {
+            document.getElementById('playerModal').classList.add('hidden');
+            if(videojs.getPlayer('videoPlayer')) {
+                videojs('videoPlayer').dispose();
+            }
+        }
+
+        function toggleFavorite(movieId, event) {
+            event.stopPropagation();
+            const index = favorites.indexOf(movieId);
+            if(index > -1) {
+                favorites.splice(index, 1);
+            } else {
+                favorites.push(movieId);
+            }
+            localStorage.setItem('favorites', JSON.stringify(favorites));
+            renderMovies(movies);
+        }
+
+        function filterByCategory(category) {
+            const filtered = movies.filter(m => m.genre === category);
+            renderMovies(filtered.length ? filtered : movies);
+        }
+
+        function getEmoji(category) {
+            const emojis = {
+                'Action': '⚔️', 'Comedy': '😂', 'Drama': '🎭', 
+                'Horror': '👻', 'Bollywood': '🇮🇳', 'Hollywood': '🎬',
+                'Trending': '🔥', 'New Releases': '🆕'
+            };
+            return emojis[category] || '🎥';
+        }
+
+        function trendingHTML(movies) {
+            return movies.map(movie => `
+                <div class="swiper-slide flex-shrink-0 w-48">
+                    <div class="bg-gradient-to-b from-red-600 to-transparent p-3 rounded-xl shadow-2xl">
+                        <img src="${movie.poster}" class="w-full h-64 object-cover rounded-lg mb-2">
+                        <h4 class="font-bold truncate">${movie.title}</h4>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function debounce(func, wait) {
+            let timeout;
+            return function executedFunction(...args) {
+                const later = () => {
+                    clearTimeout(timeout);
+                    func(...args);
+                };
+                clearTimeout(timeout);
+                timeout = setTimeout(later, wait);
+            };
+        }
+
+        // PWA Registration
+        function registerPWA() {
+            if('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('data:text/javascript;base64,dmFyIGRhdGE9W107c2VsZi5hZGRFdmVudExpc3RlbmVyKCdmZXRjaCcsZXZlbnQ9PntldmVudC5yZXNwb25kV2l0aChjYWNoZXMubWF0Y2goZXZlbnQucmVxdWVzdCkub3JlbnNlKCkub3BlbihSRUFEXFdyaXRlL2NhY2hlL2NvbnRyb2xsZXIsJ3JlYWR3cml0ZScpLnRoZW4oY2xhaW0pLnRoZW4oKCk9Pnt9KS5jYXRjaHgoKSA9Pnt9KS5jYXRjaCgoKSA9Pnt9KSk7fSk7').catch(()=>{});
+            }
+        }
+
+        // Start App
+        initApp();
+    </script>
+</body>
+  </html>
